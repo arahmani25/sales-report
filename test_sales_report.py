@@ -8,10 +8,10 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from aggregate_sales import aggregate_orders, clean_order, read_orders
+from sales_report import aggregate_orders, clean_order, read_orders
 
 
-SCRIPT = Path(__file__).with_name("aggregate_sales.py")
+SCRIPT = Path(__file__).with_name("sales_report.py")
 
 
 def sample_order(**changes):

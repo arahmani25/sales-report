@@ -1,4 +1,4 @@
-"""Validate a sales export and calculate daily orders and revenue by SKU."""
+"""Create a daily sales report with orders and revenue by SKU."""
 
 import argparse
 import csv

@@ -27,7 +27,7 @@ one order with zero revenue. Repeated orders are counted once.
 
 ```sh
 python --version
-python aggregate_sales.py
+python sales_report.py
 ```
 
 The ZIP includes `sales.csv`, an unchanged copy of the supplied dataset.
@@ -39,7 +39,7 @@ the supplied CSV to `sales.csv` first; the input is excluded from Git.
 To choose another input file and output path:
 
 ```sh
-python aggregate_sales.py "path/to/sales.csv" -o "path/to/report.csv"
+python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 ```
 
 Replace these example paths with your actual paths.
@@ -135,7 +135,7 @@ The archive was built in a temporary repository because the original workspace's
 
 ```sh
 python --version
-python aggregate_sales.py
+python sales_report.py
 ```
 
 В архив включён `sales.csv` — копия исходного набора данных без изменений.
@@ -148,7 +148,7 @@ python aggregate_sales.py
 Чтобы указать другой входной файл и путь результата:
 
 ```sh
-python aggregate_sales.py "path/to/sales.csv" -o "path/to/report.csv"
+python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 ```
 
 Замените пути из примера на пути к вашим файлам.
