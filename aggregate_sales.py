@@ -1,9 +1,12 @@
 """Validate a sales export and calculate daily orders and revenue by SKU."""
 
+import argparse
 import csv
+import sys
 from collections import Counter
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 
 INPUT_COLUMNS = ("order_id", "order_date", "sku", "quantity", "price", "status")
@@ -95,3 +98,65 @@ def read_orders(input_path):
                 stats["cancelled_missing_price"] += 1
 
     return list(orders.values()), stats
+
+
+def aggregate_orders(orders):
+    """Count every unique order; add revenue only for delivered orders."""
+    daily = {}
+    for order in orders:
+        key = (order["sku"], order["order_date"])
+        if key not in daily:
+            daily[key] = {"orders": 0, "revenue": Decimal("0")}
+        daily[key]["orders"] += 1
+        if order["status"] == "delivered":
+            daily[key]["revenue"] += order["quantity"] * order["price"]
+    return daily
+
+
+def write_report(output_path, daily):
+    """Write only observed SKU/day groups, sorted by SKU and then date."""
+    with open(output_path, "w", encoding="utf-8", newline="") as destination:
+        writer = csv.writer(destination)
+        writer.writerow(OUTPUT_COLUMNS)
+        for (sku, order_date), totals in sorted(daily.items()):
+            writer.writerow(
+                (sku, order_date, totals["orders"], format(totals["revenue"], "f"))
+            )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", nargs="?", type=Path, default=Path("sales.csv"))
+    parser.add_argument("-o", "--output", type=Path, default=Path("daily_by_sku.csv"))
+    args = parser.parse_args()
+
+    try:
+        if args.input.resolve() == args.output.resolve():
+            raise ValueError("Input and output paths must be different")
+        orders, stats = read_orders(args.input)
+        daily = aggregate_orders(orders)
+        # Read and validate the entire input before opening the output file.
+        write_report(args.output, daily)
+    except (OSError, UnicodeError, csv.Error, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Read {stats['input_rows']} rows; ignored {stats['duplicate_rows']} duplicates; "
+        f"normalized {stats['normalized_status_rows']} status values."
+    )
+    print(
+        f"Unique orders: {len(orders)} "
+        f"(delivered: {stats['delivered']}, cancelled: {stats['cancelled']})."
+    )
+    print(
+        f"Kept cancelled orders with missing quantity: {stats['cancelled_missing_quantity']}; "
+        f"missing price: {stats['cancelled_missing_price']}."
+    )
+    revenue = sum((totals["revenue"] for totals in daily.values()), Decimal("0"))
+    print(f"Wrote {len(daily)} rows to {args.output}; total revenue: {revenue} RUB.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
