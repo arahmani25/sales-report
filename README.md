@@ -1,123 +1,223 @@
-# Daily sales by SKU
+# Daily sales by SKU / Продажи по артикулам и дням
 
-Reads a sales CSV and writes `daily_by_sku.csv` with exactly these columns:
-`sku,order_date,orders,revenue`. Each row is one observed SKU/day pair,
-sorted by SKU and then date. `orders` counts unique orders including
-cancellations; `revenue` is quantity times unit price for delivered orders only.
+[English](#english) | [Русский](#русский)
 
-## Run
+## English
 
-Python 3.10 or newer is required. There are no third-party dependencies.
-From the project folder, run:
+### What the script does
+
+Reads `sales.csv` and creates `daily_by_sku.csv`:
+
+| Column | Meaning |
+| --- | --- |
+| `sku` | Product identifier |
+| `order_date` | Order date, `YYYY-MM-DD` |
+| `orders` | Unique orders, **including cancelled orders** |
+| `revenue` | Sum of `quantity × price` for **delivered orders only**, in rubles |
+
+Each output row is one SKU/day pair, sorted by SKU and then date.
+Three units in one order still count as one order. A cancellation counts as
+one order with zero revenue. Repeated orders are counted once.
+
+### How to run
+
+1. Extract the submission ZIP into a new folder.
+2. Install Python 3.10 or newer if needed. No extra packages are required.
+3. Open a terminal in the extracted project folder and run:
 
 ```sh
+python --version
 python aggregate_sales.py
 ```
 
-The default input is `sales.csv`; the output appears in the current folder
-as `daily_by_sku.csv`. The supplied dataset was copied byte-for-byte to
-`sales.csv`, without editing the original. The submission ZIP includes this copy.
-The input is ignored by Git, as permitted by the assignment. When using a
-repository without the input file, copy the supplied CSV to `sales.csv` first.
+The ZIP includes `sales.csv`, an unchanged copy of the supplied dataset.
+The result appears in the same folder as `daily_by_sku.csv`.
+The terminal shows counts and total revenue. A successful run replaces the
+previous output file. When using a Git checkout without the dataset, copy
+the supplied CSV to `sales.csv` first; the input is excluded from Git.
 
-Optional input and output paths:
+To choose another input file and output path:
 
 ```sh
-python aggregate_sales.py "path/to/sales.csv" -o "path/to/daily_by_sku.csv"
+python aggregate_sales.py "path/to/sales.csv" -o "path/to/report.csv"
 ```
 
-Existing output is replaced on a successful run. The script prints input,
-duplicate, status, cancellation and output counts, plus total revenue.
-An invalid input produces an error and exit code 1. All input is validated
-before the output is opened, so input validation errors leave an existing report
-untouched. Input and output paths must be different.
+Replace these example paths with your actual paths.
 
-## Data decisions
+### Data problems and decisions
 
-- **Duplicates:** the 13,858 source rows contain 60 duplicate copies, leaving
-  13,798 unique orders. Deduplicate by `order_id` after normalizing the fields.
-  Repeated IDs must have identical normalized data; otherwise stop and report
-  the conflicting row. No conflicting IDs were found in this file.
-- **Statuses:** strip whitespace, lowercase, and explicitly map `canceled`
-  to `cancelled`. There are 35 affected source rows: `Delivered` (7),
-  `DELIVERED` (7), `delivered ` (11), `Cancelled` (4), `CANCELLED` (3),
-  and `canceled` (3). Other unknown or blank statuses are errors.
-- **Missing quantities:** orders `1012637`, `1010495`, `1013303`, and
-  `1013394` are cancelled and have no quantity. Keep them in order counts;
-  their revenue is zero. No quantity is guessed. Missing quantity or price
-  is allowed only for cancellations. Invalid supplied values still cause errors.
-- **Other checks:** require the six assignment columns, unique header names,
-  consistent CSV row lengths, nonempty order IDs/SKUs, and valid `YYYY-MM-DD`
-  dates. Nonempty quantities must be positive whole numbers; prices must be
-  finite and nonnegative. Zero price is allowed. No other missing values,
-  invalid dates, or invalid supplied quantities/prices were found.
-- **Money:** use `Decimal` to avoid binary floating-point rounding. Revenue
-  is written as a plain decimal number in rubles without currency symbols.
-- **Groups:** keep cancellation-only groups with zero revenue. Do not add
-  SKU/day combinations that were absent from the input.
+- **60 duplicate copies:** remove repeats by `order_id`. Conflicting data for
+  the same ID causes an error instead of choosing a record arbitrarily.
+- **35 status variations:** strip spaces, lowercase, and map `canceled` to
+  `cancelled`. Unknown or empty statuses cause an error.
+- **4 missing quantities:** all belong to cancelled orders. Keep the orders
+  with zero revenue; do not invent quantities.
+- **5 groups contain only cancellations:** include them with zero revenue.
+- No other missing values or invalid dates, quantities or prices were found.
 
-## Verification
+The script also checks headers, row lengths, identifiers, dates and numbers.
+Quantities must be positive whole numbers; prices must be finite and nonnegative.
+Missing quantity or price is allowed only for cancellations. Invalid supplied
+values still cause errors. Input validation errors leave an existing report
+untouched. Money is calculated with `Decimal` to avoid floating-point errors.
 
-Run the small, hand-checkable examples:
+### How the result was checked
+
+Run the tests:
 
 ```sh
 python -m unittest -v
 ```
 
-All 11 tests passed. They cover duplicate removal, normalized duplicates,
-status variants, order counts versus quantities, decimal and zero prices,
-cancellations with missing values, conflicting IDs, invalid records, headers,
-row lengths, sorting, custom paths, empty data, and output protection.
+All **11 tests passed**, covering duplicates, cancellations, statuses, invalid
+data, decimal prices and report output. A separate SQLite calculation removed
+duplicates and grouped the source by SKU/date: **all 631 output rows matched**.
+The independent check used integer arithmetic because the supplied prices are integers.
 
-The supplied dataset produced these control figures:
-
-| Check | Result |
+| Check | Expected result for the supplied file |
 | --- | ---: |
-| Source data rows | 13,858 |
+| Input rows | 13,858 |
 | Duplicate copies removed | 60 |
-| Unique orders / sum of output `orders` | 13,798 |
-| Delivered orders | 12,047 |
-| Cancelled orders | 1,751 |
-| Delivered units | 15,006 |
-| Total revenue, RUB | 10,276,540 |
-| Output SKU/day rows | 631 |
-| Cancellation-only groups | 5 |
+| Unique orders | 13,798 |
+| Delivered / cancelled orders | 12,047 / 1,751 |
+| Revenue, RUB | 10,276,540 |
+| Output rows | 631 |
 
-An independent check loaded the original CSV into an in-memory SQLite database,
-removed exact duplicate rows with `SELECT DISTINCT`, and grouped by SKU/date
-using `COUNT(DISTINCT order_id)` and conditional `SUM(quantity * price)`.
-Status comparisons used `LOWER(TRIM(status))`. Integer price arithmetic was
-appropriate for this check because every supplied price is an integer.
-All 631 output rows matched, including order, values and headers; output keys
-were unique. The copied source also matched the original byte-for-byte.
+Hand check: `UYT-0012` on `2026-09-19` has one delivered unit at 490 and one
+cancelled order. Result: **2 orders, 490 rubles revenue**.
 
-Source spot checks:
+### AI assistance and limitations
 
-- `UYT-0012`, `2026-09-19`: order `1012156` delivered one unit at 490;
-  order `1013589` cancelled. Result: **2 orders, 490 revenue**.
-- `UYT-0011`, `2026-09-16`: cancelled order `1013394` has a missing
-  quantity. Result: **1 order, 0 revenue**.
-- `UYT-0003`, `2026-10-10`: 30 unique orders, 27 delivered.
-  Result: **30 orders, 21,240 revenue**, despite a duplicate source row.
+OpenAI Codex helped inspect the files, plan the solution, write the script,
+tests and README, and run checks. The plan was reviewed before implementation.
+The first inspection needed UTF-8 console output for Russian filenames.
+No calculation fixes were needed after testing and the independent check.
 
-## AI assistance
+One order ID is assumed to represent one record, as in this dataset.
+Conflicts and unknown statuses need clarification. Orders are held in memory,
+which is sufficient for this file. No required assignment feature is known
+to be unfinished.
 
-OpenAI Codex assisted with inspecting the document and CSV, proposing the plan,
-writing the script and tests, running verification, and drafting this README.
-The plan and data rules were reviewed with the candidate before implementation.
-The initial inspection needed UTF-8 console output to read Cyrillic filenames.
-No calculation failures were found in the completed tests or independent check.
+### Git history
 
-## Assumptions and limitations
+The ZIP includes `.git` with incremental commits. After extraction, run:
 
-One order ID represents one order record, as in the supplied file. Multiple
-different lines for the same ID require clarification and are rejected.
-Unknown statuses and conflicting duplicates are not resolved automatically.
-Malformed data stops processing rather than silently dropping orders.
-The script keeps unique orders in memory, which is sufficient for this dataset.
-No required assignment feature is known to be unfinished.
+```sh
+git log --oneline
+```
 
-The submission ZIP includes a normal `.git` directory with four incremental
-commits. It was assembled in a temporary repository because the original
-workspace's `.git` directory was read-only to the execution environment.
-Extract the ZIP into a new folder to inspect its history with `git log --oneline`.
+The archive was built in a temporary repository because the original workspace's
+`.git` folder was read-only in the execution environment.
+
+## Русский
+
+### Что делает скрипт
+
+Читает `sales.csv` и создаёт `daily_by_sku.csv`:
+
+| Колонка | Значение |
+| --- | --- |
+| `sku` | Артикул товара |
+| `order_date` | Дата заказа, `ГГГГ-ММ-ДД` |
+| `orders` | Число уникальных заказов, **включая отменённые** |
+| `revenue` | Сумма `quantity × price` **только для выкупленных заказов** (`delivered`), в рублях |
+
+Каждая строка результата — один артикул за один день. Сортировка — по артикулу,
+затем по дате. Три единицы товара в одном заказе считаются одним заказом.
+Отмена тоже считается одним заказом, но даёт нулевую выручку.
+Повторные строки заказа учитываются один раз.
+
+### Как запустить
+
+1. Распакуйте архив с решением в новую папку.
+2. При необходимости установите Python 3.10 или новее. Дополнительные пакеты не нужны.
+3. Откройте терминал в распакованной папке проекта и выполните:
+
+```sh
+python --version
+python aggregate_sales.py
+```
+
+В архив включён `sales.csv` — копия исходного набора данных без изменений.
+Результат появится в той же папке под именем `daily_by_sku.csv`.
+В терминале будут показаны счётчики и общая выручка. При успешном запуске
+предыдущий файл результата перезаписывается. Если вы скачали репозиторий без
+данных, сначала скопируйте предоставленный CSV под именем `sales.csv`;
+исходный файл исключён из Git.
+
+Чтобы указать другой входной файл и путь результата:
+
+```sh
+python aggregate_sales.py "path/to/sales.csv" -o "path/to/report.csv"
+```
+
+Замените пути из примера на пути к вашим файлам.
+
+### Проблемы в данных и принятые решения
+
+- **60 повторных копий строк:** убираем повторы по `order_id`. Если данные одного
+  заказа противоречат друг другу, выдаём ошибку вместо произвольного выбора записи.
+- **35 вариантов статусов:** убираем пробелы, приводим к нижнему регистру,
+  заменяем `canceled` на `cancelled`. Неизвестный или пустой статус — ошибка.
+- **4 пропуска количества:** все относятся к отменённым заказам. Сохраняем
+  заказы с нулевой выручкой; количество не придумываем.
+- **5 групп содержат только отмены:** сохраняем их с нулевой выручкой.
+- Других пропусков, некорректных дат, количеств или цен не обнаружено.
+
+Скрипт также проверяет заголовки, число полей в строках, идентификаторы, даты и числа.
+Количество должно быть целым положительным числом; цена — конечным неотрицательным
+числом. Пропуск количества или цены допускается только для отменённых заказов.
+Некорректное заполненное значение всё равно считается ошибкой.
+Ошибка проверки входных данных не меняет существующий отчёт.
+Для денежных расчётов используется `Decimal`, чтобы избежать ошибок вычислений
+с числами с плавающей точкой.
+
+### Как проверяли результат
+
+Запуск тестов:
+
+```sh
+python -m unittest -v
+```
+
+Все **11 тестов прошли**. Проверены дубли, отмены, статусы, некорректные данные,
+дробные цены и формирование отчёта. Дополнительно выполнен независимый расчёт
+в SQLite: удалены дубли и рассчитаны показатели по артикулам и датам.
+**Все 631 строки совпали**. В независимой проверке использовалась целочисленная
+арифметика, поскольку в исходном файле все цены целые.
+
+| Проверка | Ожидаемый результат для предоставленного файла |
+| --- | ---: |
+| Входные строки | 13 858 |
+| Удалённые повторные копии | 60 |
+| Уникальные заказы | 13 798 |
+| Выкупленные / отменённые заказы | 12 047 / 1 751 |
+| Выручка, руб. | 10 276 540 |
+| Строки результата | 631 |
+
+Ручная проверка: `UYT-0012` за `2026-09-19` — одна выкупленная единица по 490
+рублей и один отменённый заказ. Итого: **2 заказа, 490 рублей выручки**.
+
+### Использование ИИ и ограничения
+
+OpenAI Codex помог изучить файлы, составить план, написать скрипт, тесты и README,
+а также выполнить проверки. План был согласован до реализации.
+При первом просмотре потребовался вывод UTF-8 в консоли для русских имён файлов.
+После тестов и независимой проверки исправления расчётов не потребовались.
+
+Предполагается, что один номер заказа соответствует одной записи, как в этом
+наборе данных. Противоречия и неизвестные статусы требуют уточнения.
+Заказы хранятся в памяти; для этого файла такого подхода достаточно.
+Известных невыполненных требований задания нет.
+
+### История Git
+
+В архив включена папка `.git` с последовательными коммитами. После распаковки
+посмотреть историю можно командой:
+
+```sh
+git log --oneline
+```
+
+Архив собран во временном репозитории, поскольку папка `.git` исходной рабочей
+папки была доступна среде выполнения только для чтения.
