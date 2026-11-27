@@ -1,113 +1,6 @@
-# Daily sales by SKU / Продажи по артикулам и дням
+# Продажи по артикулам и дням / Daily sales by SKU
 
-[English](#english) | [Русский](#русский)
-
-## English
-
-### What the script does
-
-Reads `sales.csv` and creates `daily_by_sku.csv`:
-
-| Column | Meaning |
-| --- | --- |
-| `sku` | Product identifier |
-| `order_date` | Order date, `YYYY-MM-DD` |
-| `orders` | Unique orders, **including cancelled orders** |
-| `revenue` | Sum of `quantity × price` for **delivered orders only**, in rubles |
-
-Each output row is one SKU/day pair, sorted by SKU and then date.
-Three units in one order still count as one order. A cancellation counts as
-one order with zero revenue. Repeated orders are counted once.
-
-### How to run
-
-1. Extract the submission ZIP into a new folder.
-2. Install Python 3.10 or newer if needed. No extra packages are required.
-3. Open a terminal in the extracted project folder and run:
-
-```sh
-python --version
-python sales_report.py
-```
-
-The ZIP includes `sales.csv`, an unchanged copy of the supplied dataset.
-The result appears in the same folder as `daily_by_sku.csv`.
-The terminal shows counts and total revenue. A successful run replaces the
-previous output file. When using a Git checkout without the dataset, copy
-the supplied CSV to `sales.csv` first; the input is excluded from Git.
-
-To choose another input file and output path:
-
-```sh
-python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
-```
-
-Replace these example paths with your actual paths.
-
-### Data problems and decisions
-
-- **60 duplicate copies:** remove repeats by `order_id`. Conflicting data for
-  the same ID causes an error instead of choosing a record arbitrarily.
-- **35 status variations:** strip spaces, lowercase, and map `canceled` to
-  `cancelled`. Unknown or empty statuses cause an error.
-- **4 missing quantities:** all belong to cancelled orders. Keep the orders
-  with zero revenue; do not invent quantities.
-- **5 groups contain only cancellations:** include them with zero revenue.
-- No other missing values or invalid dates, quantities or prices were found.
-
-The script also checks headers, row lengths, identifiers, dates and numbers.
-Quantities must be positive whole numbers; prices must be finite and nonnegative.
-Missing quantity or price is allowed only for cancellations. Invalid supplied
-values still cause errors. Input validation errors leave an existing report
-untouched. Money is calculated with `Decimal` to avoid floating-point errors.
-
-### How the result was checked
-
-Run the tests:
-
-```sh
-python -m unittest -v
-```
-
-All **11 tests passed**, covering duplicates, cancellations, statuses, invalid
-data, decimal prices and report output. A separate SQLite calculation removed
-duplicates and grouped the source by SKU/date: **all 631 output rows matched**.
-The independent check used integer arithmetic because the supplied prices are integers.
-
-| Check | Expected result for the supplied file |
-| --- | ---: |
-| Input rows | 13,858 |
-| Duplicate copies removed | 60 |
-| Unique orders | 13,798 |
-| Delivered / cancelled orders | 12,047 / 1,751 |
-| Revenue, RUB | 10,276,540 |
-| Output rows | 631 |
-
-Hand check: `UYT-0012` on `2026-09-19` has one delivered unit at 490 and one
-cancelled order. Result: **2 orders, 490 rubles revenue**.
-
-### AI assistance and limitations
-
-OpenAI Codex helped inspect the files, plan the solution, write the script,
-tests and README, and run checks. The plan was reviewed before implementation.
-The first inspection needed UTF-8 console output for Russian filenames.
-No calculation fixes were needed after testing and the independent check.
-
-One order ID is assumed to represent one record, as in this dataset.
-Conflicts and unknown statuses need clarification. Orders are held in memory,
-which is sufficient for this file. No required assignment feature is known
-to be unfinished.
-
-### Git history
-
-The ZIP includes `.git` with incremental commits. After extraction, run:
-
-```sh
-git log --oneline
-```
-
-The archive was built in a temporary repository because the original workspace's
-`.git` folder was read-only in the execution environment.
+[Русский](#русский) | [English](#english)
 
 ## Русский
 
@@ -221,3 +114,110 @@ git log --oneline
 
 Архив собран во временном репозитории, поскольку папка `.git` исходной рабочей
 папки была доступна среде выполнения только для чтения.
+
+## English
+
+### What the script does
+
+Reads `sales.csv` and creates `daily_by_sku.csv`:
+
+| Column | Meaning |
+| --- | --- |
+| `sku` | Product identifier |
+| `order_date` | Order date, `YYYY-MM-DD` |
+| `orders` | Unique orders, **including cancelled orders** |
+| `revenue` | Sum of `quantity × price` for **delivered orders only**, in rubles |
+
+Each output row is one SKU/day pair, sorted by SKU and then date.
+Three units in one order still count as one order. A cancellation counts as
+one order with zero revenue. Repeated orders are counted once.
+
+### How to run
+
+1. Extract the submission ZIP into a new folder.
+2. Install Python 3.10 or newer if needed. No extra packages are required.
+3. Open a terminal in the extracted project folder and run:
+
+```sh
+python --version
+python sales_report.py
+```
+
+The ZIP includes `sales.csv`, an unchanged copy of the supplied dataset.
+The result appears in the same folder as `daily_by_sku.csv`.
+The terminal shows counts and total revenue. A successful run replaces the
+previous output file. When using a Git checkout without the dataset, copy
+the supplied CSV to `sales.csv` first; the input is excluded from Git.
+
+To choose another input file and output path:
+
+```sh
+python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
+```
+
+Replace these example paths with your actual paths.
+
+### Data problems and decisions
+
+- **60 duplicate copies:** remove repeats by `order_id`. Conflicting data for
+  the same ID causes an error instead of choosing a record arbitrarily.
+- **35 status variations:** strip spaces, lowercase, and map `canceled` to
+  `cancelled`. Unknown or empty statuses cause an error.
+- **4 missing quantities:** all belong to cancelled orders. Keep the orders
+  with zero revenue; do not invent quantities.
+- **5 groups contain only cancellations:** include them with zero revenue.
+- No other missing values or invalid dates, quantities or prices were found.
+
+The script also checks headers, row lengths, identifiers, dates and numbers.
+Quantities must be positive whole numbers; prices must be finite and nonnegative.
+Missing quantity or price is allowed only for cancellations. Invalid supplied
+values still cause errors. Input validation errors leave an existing report
+untouched. Money is calculated with `Decimal` to avoid floating-point errors.
+
+### How the result was checked
+
+Run the tests:
+
+```sh
+python -m unittest -v
+```
+
+All **11 tests passed**, covering duplicates, cancellations, statuses, invalid
+data, decimal prices and report output. A separate SQLite calculation removed
+duplicates and grouped the source by SKU/date: **all 631 output rows matched**.
+The independent check used integer arithmetic because the supplied prices are integers.
+
+| Check | Expected result for the supplied file |
+| --- | ---: |
+| Input rows | 13,858 |
+| Duplicate copies removed | 60 |
+| Unique orders | 13,798 |
+| Delivered / cancelled orders | 12,047 / 1,751 |
+| Revenue, RUB | 10,276,540 |
+| Output rows | 631 |
+
+Hand check: `UYT-0012` on `2026-09-19` has one delivered unit at 490 and one
+cancelled order. Result: **2 orders, 490 rubles revenue**.
+
+### AI assistance and limitations
+
+OpenAI Codex helped inspect the files, plan the solution, write the script,
+tests and README, and run checks. The plan was reviewed before implementation.
+The first inspection needed UTF-8 console output for Russian filenames.
+No calculation fixes were needed after testing and the independent check.
+
+One order ID is assumed to represent one record, as in this dataset.
+Conflicts and unknown statuses need clarification. Orders are held in memory,
+which is sufficient for this file. No required assignment feature is known
+to be unfinished.
+
+### Git history
+
+The ZIP includes `.git` with incremental commits. After extraction, run:
+
+```sh
+git log --oneline
+```
+
+The archive was built in a temporary repository because the original workspace's
+`.git` folder was read-only in the execution environment.
