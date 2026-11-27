@@ -1,4 +1,5 @@
 """Small examples that can be checked by hand: python -m unittest -v."""
+# Небольшие примеры для ручной проверки. Запуск: python -m unittest -v.
 
 import csv
 import subprocess
@@ -15,6 +16,9 @@ SCRIPT = Path(__file__).with_name("sales_report.py")
 
 
 def sample_order(**changes):
+    """Создать пример заказа, заменив только указанные поля.
+    Create a sample order, replacing only the specified fields.
+    """
     row = {
         "order_id": "1", "order_date": "2026-09-01", "sku": "A",
         "quantity": "1", "price": "590", "status": "delivered",
@@ -25,6 +29,8 @@ def sample_order(**changes):
 
 class SalesTests(unittest.TestCase):
     def setUp(self):
+        # Каждый тест использует временную папку, не затрагивая исходные файлы.
+        # Each test uses a temporary folder without changing the source files.
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)

@@ -1,4 +1,5 @@
 """Create a daily sales report with orders and revenue by SKU."""
+# Отчёт по артикулам и дням: количество заказов и выручка.
 
 import argparse
 import csv
@@ -14,7 +15,9 @@ OUTPUT_COLUMNS = ("sku", "order_date", "orders", "revenue")
 
 
 def clean_order(row, line_number):
-    """Normalize one row, or raise an error with its source line number."""
+    """Очистить строку; при ошибке указать её номер в исходном файле.
+    Clean one row; report its source line number if validation fails.
+    """
     if None in row or any(value is None for value in row.values()):
         raise ValueError(f"Line {line_number}: wrong number of CSV fields")
 
@@ -30,6 +33,8 @@ def clean_order(row, line_number):
     except ValueError:
         raise ValueError(f"Line {line_number}: order_date must be YYYY-MM-DD") from None
 
+    # Исправляем только известные варианты статусов; остальные считаем ошибкой.
+    # Correct only known status variations; reject unrecognized statuses.
     status = order["status"].lower()
     if status == "canceled":
         status = "cancelled"
@@ -37,6 +42,7 @@ def clean_order(row, line_number):
         raise ValueError(f"Line {line_number}: unknown status {order['status']!r}")
     order["status"] = status
 
+    # Отменённые заказы учитываем даже при пропуске количества или цены.
     # Cancelled orders still count, even when quantity or price is missing.
     for name in ("quantity", "price"):
         value = order[name]
@@ -51,6 +57,8 @@ def clean_order(row, line_number):
                 raise ValueError(f"Line {line_number}: quantity must be a positive integer")
             order[name] = int(value)
         else:
+            # Для денег используем Decimal, чтобы избежать ошибок float.
+            # Use Decimal for money to avoid floating-point errors.
             try:
                 price = Decimal(value)
             except InvalidOperation:
@@ -63,7 +71,9 @@ def clean_order(row, line_number):
 
 
 def read_orders(input_path):
-    """Return unique, validated orders and counters describing the input."""
+    """Прочитать и проверить заказы; вернуть уникальные записи и счётчики.
+    Read and validate orders; return unique records and input counters.
+    """
     orders = {}
     stats = Counter()
     with open(input_path, encoding="utf-8-sig", newline="") as source:
@@ -81,6 +91,8 @@ def read_orders(input_path):
             if row["status"] != order["status"]:
                 stats["normalized_status_rows"] += 1
 
+            # Одинаковые повторы пропускаем; противоречивые записи отклоняем.
+            # Skip matching duplicates; reject conflicting records.
             order_id = order["order_id"]
             if order_id in orders:
                 if order != orders[order_id]:
@@ -101,12 +113,16 @@ def read_orders(input_path):
 
 
 def aggregate_orders(orders):
-    """Count every unique order; add revenue only for delivered orders."""
+    """Учесть каждый уникальный заказ; выручку начислять только при выкупе.
+    Count every unique order; add revenue only for delivered orders.
+    """
     daily = {}
     for order in orders:
         key = (order["sku"], order["order_date"])
         if key not in daily:
             daily[key] = {"orders": 0, "revenue": Decimal("0")}
+        # Один заказ даёт +1 независимо от количества товара и отмены.
+        # Each order adds one, regardless of item quantity or cancellation.
         daily[key]["orders"] += 1
         if order["status"] == "delivered":
             daily[key]["revenue"] += order["quantity"] * order["price"]
@@ -114,7 +130,9 @@ def aggregate_orders(orders):
 
 
 def write_report(output_path, daily):
-    """Write only observed SKU/day groups, sorted by SKU and then date."""
+    """Записать существующие группы: сортировка по артикулу, затем по дате.
+    Write observed groups, sorted by SKU and then date.
+    """
     with open(output_path, "w", encoding="utf-8", newline="") as destination:
         writer = csv.writer(destination)
         writer.writerow(OUTPUT_COLUMNS)
@@ -125,6 +143,9 @@ def write_report(output_path, daily):
 
 
 def main():
+    """Получить пути из командной строки и выполнить расчёт отчёта.
+    Read command-line paths and generate the sales report.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="?", type=Path, default=Path("sales.csv"))
     parser.add_argument("-o", "--output", type=Path, default=Path("daily_by_sku.csv"))
@@ -135,6 +156,7 @@ def main():
             raise ValueError("Input and output paths must be different")
         orders, stats = read_orders(args.input)
         daily = aggregate_orders(orders)
+        # Сначала проверяем весь входной файл, затем открываем файл результата.
         # Read and validate the entire input before opening the output file.
         write_report(args.output, daily)
     except (OSError, UnicodeError, csv.Error, ValueError) as error:
