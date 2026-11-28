@@ -6,7 +6,8 @@
 
 ### Что делает скрипт
 
-Читает `sales.csv` и создаёт `daily_by_sku.csv`:
+Для задания я использую небольшой скрипт на Python. Он читает `sales.csv`
+и сохраняет продажи по артикулам и дням в `daily_by_sku.csv`:
 
 | Колонка | Значение |
 | --- | --- |
@@ -15,30 +16,32 @@
 | `orders` | Число уникальных заказов, **включая отменённые** |
 | `revenue` | Сумма `quantity × price` **только для выкупленных заказов** (`delivered`), в рублях |
 
-Каждая строка результата — один артикул за один день. Сортировка — по артикулу,
-затем по дате. Три единицы товара в одном заказе считаются одним заказом.
-Отмена тоже считается одним заказом, но даёт нулевую выручку.
-Повторные строки заказа учитываются один раз.
+В отчёте одна строка на артикул за день. Строки отсортированы по артикулу и дате.
+Если в заказе три товара, это всё равно один заказ. Отменённые заказы тоже
+учитываются, но не добавляют выручку. Повторы одного заказа считаются один раз.
 
 ### Как запустить
 
-Решение сдаётся через [репозиторий GitHub](https://github.com/arahmani25/sales-report).
-Требуется Python 3.10 или новее; дополнительные пакеты не нужны.
+Решение доступно на [GitHub](https://github.com/arahmani25/sales-report).
+Для запуска нужен Python 3.10 или новее. Устанавливать дополнительные пакеты не нужно.
+
+Сначала скачайте проект:
 
 ```sh
 git clone https://github.com/arahmani25/sales-report.git
 cd sales-report
 ```
 
-Предоставленный `sales.csv` исключён из репозитория. Поместите исходный файл
-без изменений в папку проекта рядом с `sales_report.py`, затем выполните:
+Исходный `sales.csv` из задания не включён в репозиторий. Скопируйте его
+без изменений в папку проекта рядом с `sales_report.py`, затем запустите:
 
 ```sh
 python sales_report.py
 ```
 
-Результат — `daily_by_sku.csv` в текущей папке. В терминале выводятся счётчики
-и общая выручка. При успешном запуске предыдущий отчёт перезаписывается.
+Отчёт появится в текущей папке как `daily_by_sku.csv`. В терминале будут
+количество обработанных строк, заказов и общая выручка. Если отчёт уже есть,
+при успешном запуске скрипт заменит его.
 
 Чтобы указать другой входной файл и путь результата:
 
@@ -49,26 +52,26 @@ python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 Замените пути из примера на свои. `--output` — полная форма `-o`;
 справка: `python sales_report.py --help`.
 
-### Проблемы в данных и принятые решения
+### Что было в данных
 
-- **60 повторных копий строк:** убираем повторы по `order_id`. Если данные одного
-  заказа противоречат друг другу, выдаём ошибку вместо произвольного выбора записи.
-- **35 значений статуса требуют нормализации:** убираем пробелы, приводим к нижнему регистру,
-  заменяем `canceled` на `cancelled`. Неизвестный или пустой статус — ошибка.
-- **4 пропуска количества:** все относятся к отменённым заказам. Сохраняем
-  заказы с нулевой выручкой; количество не придумываем.
-- **5 групп содержат только отмены:** сохраняем их с нулевой выручкой.
+- **60 повторных строк.** Скрипт убирает повторы по `order_id`. Если у одного
+  заказа разные данные, он сообщает об ошибке, а не выбирает запись наугад.
+- **35 статусов с другим написанием.** Скрипт убирает пробелы, приводит статус
+  к нижнему регистру и заменяет `canceled` на `cancelled`.
+  Пустой или неизвестный статус считается ошибкой.
+- **4 пропуска количества.** Все они в отменённых заказах. Такие заказы остаются
+  в отчёте с нулевой выручкой, без подстановки количества.
+- **5 пар артикул/день только с отменами.** Они тоже остаются в отчёте с нулевой выручкой.
 - Других пропусков, некорректных дат, количеств или цен не обнаружено.
 
-Скрипт также проверяет заголовки, число полей в строках, идентификаторы, даты и числа.
-Количество должно быть целым положительным числом; цена — конечным неотрицательным
-числом. Пропуск количества или цены допускается только для отменённых заказов.
-Некорректное заполненное значение всё равно считается ошибкой.
-Ошибка проверки входных данных не меняет существующий отчёт.
-Для денежных расчётов используется `Decimal`, чтобы избежать ошибок вычислений
-с числами с плавающей точкой.
+Скрипт проверяет заголовки, число полей в строке, номера заказов, артикулы, даты
+и числа. Количество должно быть целым и больше нуля, а цена — конечным числом
+не меньше нуля. Количество или цена могут отсутствовать только у отменённых
+заказов. Если значение заполнено неправильно, скрипт сообщит об ошибке.
+При ошибке во входных данных старый отчёт сохраняется.
+Для денег использую `Decimal`, чтобы избежать ошибок округления при расчёте.
 
-### Как проверяли результат
+### Проверка результата
 
 Запуск тестов:
 
@@ -76,13 +79,12 @@ python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 python -m unittest -v
 ```
 
-Все **11 тестов прошли**. Проверены дубли, отмены, статусы, некорректные данные,
-дробные цены и формирование отчёта. Дополнительно выполнен независимый расчёт
-в SQLite: удалены дубли и рассчитаны показатели по артикулам и датам.
-**Все 631 строки совпали**. В независимой проверке использовалась целочисленная
-арифметика, поскольку в исходном файле все цены целые.
+Все **11 тестов прошли**. Они проверяют повторы, отмены, статусы, ошибки в данных,
+дробные цены и готовый отчёт. Результат также проверен отдельным расчётом
+в SQLite, без вызова функций скрипта: **совпали все 631 строки**.
+Для этой проверки использовались целые числа, так как все цены в исходном файле целые.
 
-| Проверка | Ожидаемый результат для предоставленного файла |
+| Показатель | Результат на исходном файле |
 | --- | ---: |
 | Входные строки | 13 858 |
 | Удалённые повторные копии | 60 |
@@ -91,25 +93,27 @@ python -m unittest -v
 | Выручка, руб. | 10 276 540 |
 | Строки результата | 631 |
 
-Ручная проверка: `UYT-0012` за `2026-09-19` — одна выкупленная единица по 490
+Пример для проверки: `UYT-0012` за `2026-09-19` — одна выкупленная единица по 490
 рублей и один отменённый заказ. Итого: **2 заказа, 490 рублей выручки**.
 
 ### Использование ИИ и ограничения
 
-OpenAI Codex помог изучить файлы, составить план, написать скрипт, тесты и README,
-а также выполнить проверки, включая итоговую проверку перед сдачей.
-После тестов и независимой проверки исправления расчётов не потребовались.
+Я использовал OpenAI Codex при разборе задания, планировании, написании скрипта,
+тестов и README, а также для проверки результата. Он также помог с финальной
+проверкой и текстом README перед сдачей. Тесты и отдельный расчёт не выявили
+ошибок в расчётах, поэтому менять логику после проверки не понадобилось.
 
-Предполагается, что один номер заказа соответствует одной записи, как в этом
-наборе данных. Противоречия и неизвестные статусы требуют уточнения.
-Заказы хранятся в памяти; для этого файла такого подхода достаточно.
-Известных невыполненных требований задания нет.
+В этом решении один номер заказа соответствует одной записи, как в исходном
+файле. Если данные одного заказа расходятся или статус неизвестен, нужно уточнить
+данные. Все заказы хранятся в памяти — для этого файла этого достаточно.
+Известных недоделок по заданию нет.
 
 ## English
 
 ### What the script does
 
-Reads `sales.csv` and creates `daily_by_sku.csv`:
+For this assignment, I used a small Python script to read `sales.csv`
+and save daily sales by SKU to `daily_by_sku.csv`:
 
 | Column | Meaning |
 | --- | --- |
@@ -118,29 +122,33 @@ Reads `sales.csv` and creates `daily_by_sku.csv`:
 | `orders` | Unique orders, **including cancelled orders** |
 | `revenue` | Sum of `quantity × price` for **delivered orders only**, in rubles |
 
-Each output row is one SKU/day pair, sorted by SKU and then date.
-Three units in one order still count as one order. A cancellation counts as
-one order with zero revenue. Repeated orders are counted once.
+The report has one row for each SKU and day, sorted by SKU and date.
+Three items in one order still count as one order. Cancelled orders count too,
+but add no revenue. Repeated copies of the same order are counted once.
 
 ### How to run
 
-The solution is submitted through the [GitHub repository](https://github.com/arahmani25/sales-report).
-Python 3.10 or newer is required; no extra packages are needed.
+The solution is available on [GitHub](https://github.com/arahmani25/sales-report).
+You need Python 3.10 or newer. There are no extra packages to install.
+
+First, clone the project:
 
 ```sh
 git clone https://github.com/arahmani25/sales-report.git
 cd sales-report
 ```
 
-The supplied `sales.csv` is excluded from the repository. Place the unchanged
-original dataset in the project directory beside `sales_report.py`, then run:
+The `sales.csv` supplied with the assignment is excluded from the repository.
+Copy that file, without changing it, into the project directory next to
+`sales_report.py`. Then run:
 
 ```sh
 python sales_report.py
 ```
 
-The result is `daily_by_sku.csv` in the current directory. The terminal shows
-counts and total revenue. A successful run replaces the previous report.
+The script saves `daily_by_sku.csv` in the current directory and prints the
+row count, order count and total revenue. If a report already exists,
+a successful run replaces it.
 
 To choose another input file and output path:
 
@@ -151,24 +159,26 @@ python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 Replace these example paths with your actual paths. `--output` is the long form
 of `-o`; for help, run `python sales_report.py --help`.
 
-### Data problems and decisions
+### What I found in the data
 
-- **60 duplicate copies:** remove repeats by `order_id`. Conflicting data for
-  the same ID causes an error instead of choosing a record arbitrarily.
-- **35 status values need normalization:** strip spaces, lowercase, and map `canceled` to
-  `cancelled`. Unknown or empty statuses cause an error.
-- **4 missing quantities:** all belong to cancelled orders. Keep the orders
-  with zero revenue; do not invent quantities.
-- **5 groups contain only cancellations:** include them with zero revenue.
+- **60 duplicate rows.** The script removes repeats by `order_id`. If the same
+  order has different data, it reports an error instead of picking a record.
+- **35 status values with different spelling or formatting.** The script removes
+  surrounding spaces, converts them to lowercase and changes `canceled` to
+  `cancelled`. Empty or unknown statuses cause an error.
+- **4 missing quantities.** All are in cancelled orders. These orders stay
+  in the report with zero revenue, without filling in a quantity.
+- **5 SKU/day pairs with only cancellations.** These stay in the report with zero revenue too.
 - No other missing values or invalid dates, quantities or prices were found.
 
-The script also checks headers, row lengths, identifiers, dates and numbers.
-Quantities must be positive whole numbers; prices must be finite and nonnegative.
-Missing quantity or price is allowed only for cancellations. Invalid supplied
-values still cause errors. Input validation errors leave an existing report
-untouched. Money is calculated with `Decimal` to avoid floating-point errors.
+The script checks headers, the number of fields, order IDs, SKUs, dates and
+numbers. Quantities must be whole numbers above zero, and prices must be finite
+and at least zero. Quantity or price can be missing only for cancelled orders.
+An invalid value still causes an error. If the input fails these checks,
+the existing report stays unchanged. I use `Decimal` for money to avoid
+floating-point rounding errors.
 
-### How the result was checked
+### Checking the result
 
 Run the tests:
 
@@ -176,12 +186,13 @@ Run the tests:
 python -m unittest -v
 ```
 
-All **11 tests passed**, covering duplicates, cancellations, statuses, invalid
-data, decimal prices and report output. A separate SQLite calculation removed
-duplicates and grouped the source by SKU/date: **all 631 output rows matched**.
-The independent check used integer arithmetic because the supplied prices are integers.
+All **11 tests passed**. They cover duplicates, cancellations, statuses, invalid
+data, decimal prices and the finished report. The result was also checked with
+a separate SQLite calculation, without calling the script's functions:
+**all 631 rows matched**. This check used whole numbers because all prices
+in the supplied file are integers.
 
-| Check | Expected result for the supplied file |
+| Measure | Result for the original file |
 | --- | ---: |
 | Input rows | 13,858 |
 | Duplicate copies removed | 60 |
@@ -190,16 +201,18 @@ The independent check used integer arithmetic because the supplied prices are in
 | Revenue, RUB | 10,276,540 |
 | Output rows | 631 |
 
-Hand check: `UYT-0012` on `2026-09-19` has one delivered unit at 490 and one
+Example to check: `UYT-0012` on `2026-09-19` has one delivered unit at 490 and one
 cancelled order. Result: **2 orders, 490 rubles revenue**.
 
 ### AI assistance and limitations
 
-OpenAI Codex helped inspect the files, plan the solution, write the script,
-tests and README, and run checks, including the final submission review.
-No calculation fixes were needed after testing and the independent check.
+I used OpenAI Codex to help understand the assignment, plan the work, write
+the script, tests and README, and check the result. It also helped with the
+final review and README wording before submission. The tests and separate
+calculation found no calculation errors, so no changes to the calculation
+logic were needed after those checks.
 
-One order ID is assumed to represent one record, as in this dataset.
-Conflicts and unknown statuses need clarification. Orders are held in memory,
-which is sufficient for this file. No required assignment feature is known
-to be unfinished.
+This solution assumes one order ID represents one record, as in the supplied
+file. Conflicting records or unknown statuses need clarification. All orders
+are kept in memory, which is enough for this dataset. There are no known
+unfinished parts of the assignment.
