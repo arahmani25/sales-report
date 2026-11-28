@@ -22,21 +22,23 @@
 
 ### Как запустить
 
-1. Распакуйте архив с решением в новую папку.
-2. При необходимости установите Python 3.10 или новее. Дополнительные пакеты не нужны.
-3. Откройте терминал в распакованной папке проекта и выполните:
+Решение сдаётся через [репозиторий GitHub](https://github.com/arahmani25/sales-report).
+Требуется Python 3.10 или новее; дополнительные пакеты не нужны.
 
 ```sh
-python --version
+git clone https://github.com/arahmani25/sales-report.git
+cd sales-report
+```
+
+Предоставленный `sales.csv` исключён из репозитория. Поместите исходный файл
+без изменений в папку проекта рядом с `sales_report.py`, затем выполните:
+
+```sh
 python sales_report.py
 ```
 
-В архив включён `sales.csv` — копия исходного набора данных без изменений.
-Результат появится в той же папке под именем `daily_by_sku.csv`.
-В терминале будут показаны счётчики и общая выручка. При успешном запуске
-предыдущий файл результата перезаписывается. Если вы скачали репозиторий без
-данных, сначала скопируйте предоставленный CSV под именем `sales.csv`;
-исходный файл исключён из Git.
+Результат — `daily_by_sku.csv` в текущей папке. В терминале выводятся счётчики
+и общая выручка. При успешном запуске предыдущий отчёт перезаписывается.
 
 Чтобы указать другой входной файл и путь результата:
 
@@ -44,13 +46,14 @@ python sales_report.py
 python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 ```
 
-Замените пути из примера на пути к вашим файлам.
+Замените пути из примера на свои. `--output` — полная форма `-o`;
+справка: `python sales_report.py --help`.
 
 ### Проблемы в данных и принятые решения
 
 - **60 повторных копий строк:** убираем повторы по `order_id`. Если данные одного
   заказа противоречат друг другу, выдаём ошибку вместо произвольного выбора записи.
-- **35 вариантов статусов:** убираем пробелы, приводим к нижнему регистру,
+- **35 значений статуса требуют нормализации:** убираем пробелы, приводим к нижнему регистру,
   заменяем `canceled` на `cancelled`. Неизвестный или пустой статус — ошибка.
 - **4 пропуска количества:** все относятся к отменённым заказам. Сохраняем
   заказы с нулевой выручкой; количество не придумываем.
@@ -94,26 +97,13 @@ python -m unittest -v
 ### Использование ИИ и ограничения
 
 OpenAI Codex помог изучить файлы, составить план, написать скрипт, тесты и README,
-а также выполнить проверки. План был согласован до реализации.
-При первом просмотре потребовался вывод UTF-8 в консоли для русских имён файлов.
+а также выполнить проверки, включая итоговую проверку перед сдачей.
 После тестов и независимой проверки исправления расчётов не потребовались.
 
 Предполагается, что один номер заказа соответствует одной записи, как в этом
 наборе данных. Противоречия и неизвестные статусы требуют уточнения.
 Заказы хранятся в памяти; для этого файла такого подхода достаточно.
 Известных невыполненных требований задания нет.
-
-### История Git
-
-В архив включена папка `.git` с последовательными коммитами. После распаковки
-посмотреть историю можно командой:
-
-```sh
-git log --oneline
-```
-
-Архив собран во временном репозитории, поскольку папка `.git` исходной рабочей
-папки была доступна среде выполнения только для чтения.
 
 ## English
 
@@ -134,20 +124,23 @@ one order with zero revenue. Repeated orders are counted once.
 
 ### How to run
 
-1. Extract the submission ZIP into a new folder.
-2. Install Python 3.10 or newer if needed. No extra packages are required.
-3. Open a terminal in the extracted project folder and run:
+The solution is submitted through the [GitHub repository](https://github.com/arahmani25/sales-report).
+Python 3.10 or newer is required; no extra packages are needed.
 
 ```sh
-python --version
+git clone https://github.com/arahmani25/sales-report.git
+cd sales-report
+```
+
+The supplied `sales.csv` is excluded from the repository. Place the unchanged
+original dataset in the project directory beside `sales_report.py`, then run:
+
+```sh
 python sales_report.py
 ```
 
-The ZIP includes `sales.csv`, an unchanged copy of the supplied dataset.
-The result appears in the same folder as `daily_by_sku.csv`.
-The terminal shows counts and total revenue. A successful run replaces the
-previous output file. When using a Git checkout without the dataset, copy
-the supplied CSV to `sales.csv` first; the input is excluded from Git.
+The result is `daily_by_sku.csv` in the current directory. The terminal shows
+counts and total revenue. A successful run replaces the previous report.
 
 To choose another input file and output path:
 
@@ -155,13 +148,14 @@ To choose another input file and output path:
 python sales_report.py "path/to/sales.csv" -o "path/to/report.csv"
 ```
 
-Replace these example paths with your actual paths.
+Replace these example paths with your actual paths. `--output` is the long form
+of `-o`; for help, run `python sales_report.py --help`.
 
 ### Data problems and decisions
 
 - **60 duplicate copies:** remove repeats by `order_id`. Conflicting data for
   the same ID causes an error instead of choosing a record arbitrarily.
-- **35 status variations:** strip spaces, lowercase, and map `canceled` to
+- **35 status values need normalization:** strip spaces, lowercase, and map `canceled` to
   `cancelled`. Unknown or empty statuses cause an error.
 - **4 missing quantities:** all belong to cancelled orders. Keep the orders
   with zero revenue; do not invent quantities.
@@ -202,22 +196,10 @@ cancelled order. Result: **2 orders, 490 rubles revenue**.
 ### AI assistance and limitations
 
 OpenAI Codex helped inspect the files, plan the solution, write the script,
-tests and README, and run checks. The plan was reviewed before implementation.
-The first inspection needed UTF-8 console output for Russian filenames.
+tests and README, and run checks, including the final submission review.
 No calculation fixes were needed after testing and the independent check.
 
 One order ID is assumed to represent one record, as in this dataset.
 Conflicts and unknown statuses need clarification. Orders are held in memory,
 which is sufficient for this file. No required assignment feature is known
 to be unfinished.
-
-### Git history
-
-The ZIP includes `.git` with incremental commits. After extraction, run:
-
-```sh
-git log --oneline
-```
-
-The archive was built in a temporary repository because the original workspace's
-`.git` folder was read-only in the execution environment.
